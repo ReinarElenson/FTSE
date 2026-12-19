@@ -26,7 +26,13 @@ function speech:RunNode(in_conversation,in_node,npc,player)
 	end
 	
 	if node["text"] ~= nil then
-		self.text = node["text"]
+		local text = node["text"]
+		if type(text) == "function" then
+			text = text(self, in_conversation, in_node, npc, player) or ""
+		end
+		text = string.gsub(text, "<player>", player:GetName())
+		text = string.gsub(text, "<rank>", player:CallVtable(208))
+		self.text = text
 	else
 		self.text = ""
 	end
