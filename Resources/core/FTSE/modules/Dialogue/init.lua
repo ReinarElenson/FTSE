@@ -4,6 +4,7 @@ speech.text=""
 speech.audio=""
 speech.choices={}
 speech.choicestack={}
+speech.removed={}	-- per conversation: removed[conversation][node] = true for choices taken out by "remove"
 
 function speech:RunNode(in_conversation,in_node,npc,player)
 	if in_node == "start" then 
@@ -59,7 +60,9 @@ function speech:RunNode(in_conversation,in_node,npc,player)
 			  local cond_result = choice_node["condition"](in_conversation, in_node, npc, player)
 			  if cond_result == false then goto continue end
 			end
-			if choice_node["remove"] then 
+			if choice_node["remove"] then
+				self.removed[in_conversation] = self.removed[in_conversation] or {}
+				self.removed[in_conversation][choice_node["node"]] = true
 				self.choices[choice_node["node"]] = nil
 			else
 				local new_choice = {}
@@ -73,7 +76,12 @@ function speech:RunNode(in_conversation,in_node,npc,player)
 			::continue::
 		end
 	end
-	
+
+	-- A removed choice stays out even when a later node (or popstack) brings it back.
+	for removed_node in pairs(self.removed[in_conversation] or {}) do
+		self.choices[removed_node] = nil
+	end
+
 	return speech
 	
 end
@@ -124,6 +132,8 @@ end
 local function FTSE_OnSpeechHook(p,n,conv)
 --    logger:log("Speech conversation " .. conv)
     if speech.conversations[conv] ~= nil then
+      --speech.removed[conv] = nil	-- a new conversation: its removed choices come back.
+	  --While commented out, removed choices come back only on game restart.
       return speech
     end
     return false
