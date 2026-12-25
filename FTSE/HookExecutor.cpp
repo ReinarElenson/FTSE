@@ -467,6 +467,16 @@ bool HookExecutor::SpeechHook(EntityID player, EntityID npc, void* conversation)
 		return false;
 	}
 
+	// The Force Speech trigger action passes an empty player ID. Dialogue code
+	// needs a real character (names, attributes), so use the squad leader,
+	// the same character world:GetPlayer() returns.
+	if (player.id == 0 && player.seqnum == 0 && World::IsLoaded())
+	{
+		auto squad = World::GetSquad();
+		if (!squad.empty())
+			player = squad[0];
+	}
+
 	// Params:
 	lua_newtable(lua_);
 

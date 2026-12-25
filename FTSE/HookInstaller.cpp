@@ -786,6 +786,32 @@ HookInstaller::HookDefinition HookInstaller::hooks_[] =
 
 		Helpers::ConvertFunction(&HookExecutor::SpeechHook)
 	},
+	// Speech hook, Force Speech trigger action route (0x684e40). Placed just
+	// before its call to 0x4fb2b0, which has already pushed (player, npc);
+	// esi = speech entry. The player ID is empty on this route.
+	{
+		0x684f4b,
+		6,						// Replacing 6 bytes (mov ecx,[0x8bc564])
+		0,
+		6,						// Append after hook
+		"\x56"					// push esi             (entry)
+		"\x8b\x44\x24\x14"		// mov eax,ss:[esp+0x14]
+		"\x50"					// push eax             (npc)
+		"\x8b\x44\x24\x14"		// mov eax,ss:[esp+0x14]
+		"\x50",					// push eax             (player)
+		11,
+		"\x84\xc0"				// test al,al
+		"\x74\x0d"				// je eip+13
+		"\x5a"					// pop edx
+		"\x59"					// pop ecx
+		"\x58"					// pop eax
+		"\x83\xc4\x08"			// add esp,8            (drop the two pushed IDs)
+		"\xb8\x90\x4f\x68\x00"	// mov eax,0x684f90     (game's exit path after a successful speech)
+		"\xff\xe0",				// jmp eax
+		17,
+
+		Helpers::ConvertFunction(&HookExecutor::SpeechHook)
+	},
 	{
 		0x4e82a2,
 		6,						// Replacing 6 bytes
