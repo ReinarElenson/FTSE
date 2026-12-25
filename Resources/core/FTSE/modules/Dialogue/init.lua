@@ -4,7 +4,30 @@ speech.text=""
 speech.audio=""
 speech.choices={}
 speech.choicestack={}
-speech.removed={}	-- per conversation: removed[conversation][node] = true for choices taken out by "remove"
+-- Choices taken out by a "remove" marker are stored on the NPC as custom values ("rm|<conversation>|<node>" = 1).
+-- FTSE saves custom values with the game, so loading an older save brings the choice back, and each NPC keeps
+-- its own list even when several NPCs share one conversation.
+speech.removed={}	-- fallback when the NPC can't hold custom values: removed[conversation][node] = true
+
+local function removedKey(conversation, node)
+	return "rm|" .. tostring(conversation) .. "|" .. tostring(node)
+end
+
+local function markRemoved(npc, conversation, node)
+	local ok = pcall(function() npc:SetCustomValue(removedKey(conversation, node), 1) end)
+	if not ok then
+		speech.removed[conversation] = speech.removed[conversation] or {}
+		speech.removed[conversation][node] = true
+	end
+end
+
+local function isRemoved(npc, conversation, node)
+	local ok, value = pcall(function() return npc:GetCustomValue(removedKey(conversation, node)) end)
+	if ok and value ~= nil and value ~= 0 then
+		return true
+	end
+	return speech.removed[conversation] ~= nil and speech.removed[conversation][node] == true
+end
 
 function speech:RunNode(in_conversation,in_node,npc,player)
 	if in_node == "start" then 
@@ -61,8 +84,7 @@ function speech:RunNode(in_conversation,in_node,npc,player)
 			  if cond_result == false then goto continue end
 			end
 			if choice_node["remove"] then
-				self.removed[in_conversation] = self.removed[in_conversation] or {}
-				self.removed[in_conversation][choice_node["node"]] = true
+				markRemoved(npc, in_conversation, choice_node["node"])
 				self.choices[choice_node["node"]] = nil
 			else
 				local new_choice = {}
@@ -78,8 +100,10 @@ function speech:RunNode(in_conversation,in_node,npc,player)
 	end
 
 	-- A removed choice stays out even when a later node (or popstack) brings it back.
-	for removed_node in pairs(self.removed[in_conversation] or {}) do
-		self.choices[removed_node] = nil
+	for choice in pairs(self.choices) do
+		if isRemoved(npc, in_conversation, choice) then
+			self.choices[choice] = nil
+		end
 	end
 
 	return speech
@@ -130,10 +154,9 @@ function speech:LoadConversation(tag,fil)
 end
 
 local function FTSE_OnSpeechHook(p,n,conv)
---    logger:log("Speech conversation " .. conv)
+    logger:log("DBGTALK OnSpeechHook fired, conv=" .. tostring(conv))	-- DEBUG (temporary), see OnVariableChanged in ftse.lua
     if speech.conversations[conv] ~= nil then
-      --speech.removed[conv] = nil	-- a new conversation: its removed choices come back.
-	  --While commented out, removed choices come back only on game restart.
+		--speech.removed[conv] = nil	-- a new conversation: its removed choices come back.
       return speech
     end
     return false
