@@ -54,6 +54,20 @@ int32_t WFTSESpeechTextList::GetCurrentLineCount()
 	return hdr->textheader->num_lines;
 }
 
+int32_t WFTSESpeechTextList::GetScrollPos()
+{
+	wftsespeechtextlist_header* hdr = (wftsespeechtextlist_header*)Get();
+	return hdr->scroll_pos;
+}
+
+void WFTSESpeechTextList::SetScrollPos(int32_t pos)
+{
+	// Game's own setter (also used by the mouse wheel handler): updates the
+	// scrollbar thumb and clamps to the content height.
+	auto set_scroll = (void(__thiscall *)(void*, int32_t))0x6c85b0;
+	(*set_scroll)(Get(), pos);
+}
+
 // static
 bool __stdcall WFTSESpeechTextList::ThunkMouseMove(void* ptr, int* loc, int unk)
 {
@@ -73,18 +87,26 @@ bool WFTSESpeechTextList::MouseMove(int* loc, int unk)
 	//log_ << "Num items at mousemove = " << items_.size() << std::endl;
 
 	int32_t last_item = selected_item_;
-	if (loc[0] < 440 && loc[1] < GetCurrentLineCount()*11)
+	int32_t scroll = GetScrollPos();
+	// loc is relative to the visible area; add the scroll offset to get the content line
+	int32_t y = loc[1] + scroll;
+	if (loc[0] < 440 && y < GetCurrentLineCount()*11)
 	{
-		int32_t line = loc[1] / 11;
+		int32_t line = y / 11;
 		selected_item_ = items_.size() - 1;
 		while (selected_item_ > 0 && items_[selected_item_].startline > line ) selected_item_--;
-	
+
 	}
 	else
 	{
 		selected_item_ = -1;
 	}
-	if (selected_item_ != last_item) FinalizeItems();
+	if (selected_item_ != last_item)
+	{
+		// Rebuilding the text resets the scroll to the top; put it back
+		FinalizeItems();
+		SetScrollPos(scroll);
+	}
 	return true;
 }
 
@@ -92,9 +114,10 @@ bool WFTSESpeechTextList::MouseClick(int* loc, bool unk1, int unk2)
 {
 	//log_ << "Mouse Click " << loc[0] << "," << loc[1] << std::endl;
 
-	if (loc[0] < 440 && loc[1] < GetCurrentLineCount() * 11)
+	int32_t y = loc[1] + GetScrollPos();
+	if (loc[0] < 440 && y < GetCurrentLineCount() * 11)
 	{
-		int32_t line = loc[1] / 11;
+		int32_t line = y / 11;
 		int32_t item = items_.size() - 1;
 		while (item > 0 && items_[item].startline > line) item--;
 		parent_->RunNode(items_[item].nodename);

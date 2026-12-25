@@ -1,6 +1,7 @@
 #pragma once
 #include "WWindow.h"
 
+#include <cstddef>
 #include <string>
 #include "ui/CustomUIClass.h"
 
@@ -42,6 +43,8 @@ public:
 	void InsertItem(std::string const& item, std::string const& node);
 	void FinalizeItems();
 	int32_t GetCurrentLineCount();
+	int32_t GetScrollPos();
+	void SetScrollPos(int32_t pos);
 	void Destruct();
 
 #pragma pack (push,1)
@@ -57,9 +60,15 @@ public:
 		wwindow_header hdr_;
 		void* scrollbar;
 		wftsespeechtextlist_textheader* textheader;
+		uint8_t unk_102[5];
+		int32_t scroll_pos;			// 0x107: vertical scroll offset in pixels
+		uint8_t unk_10b;
+		uint8_t stick_to_bottom;	// 0x10c: set when scrolled to the end
 
 	} wftsespeechtextlist_header;
 #pragma pack (pop)
+	static_assert(offsetof(wftsespeechtextlist_header, scroll_pos) == 0x107, "WTextList scroll offset moved");
+	static_assert(sizeof(wftsespeechtextlist_header) == 0x10d, "WTextList size mismatch");
 
 private:
 	static CustomUIClass<WFTSESpeechTextList> customclass_;
